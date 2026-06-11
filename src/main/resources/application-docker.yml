@@ -1,0 +1,48 @@
+# =============================================================================
+# Perfil "docker": infraestructura real levantada con `docker compose up -d`.
+# Credenciales demo hardcodeadas a proposito (proyecto demostrativo).
+# Ejecutar con: ./gradlew bootRun --args='--spring.profiles.active=docker'
+# =============================================================================
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/erp_demo_db
+    driver-class-name: org.postgresql.Driver
+    username: demo
+    password: secret
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    defer-datasource-initialization: false
+
+  sql:
+    init:
+      mode: never
+
+  data:
+    mongodb:
+      uri: mongodb://demo:secret@localhost:27017/erp_catalog_db?authSource=admin
+    redis:
+      host: localhost
+      port: 6379
+      password: secret
+
+  cache:
+    type: redis
+    redis:
+      time-to-live: 5m
+      key-prefix: "spreen-demo::"
+
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: demo
+    password: secret
+
+app:
+  s3:
+    endpoint: http://localhost:4566
+    bucket: erp-products-images
+    region: us-east-1
+    access-key: demo
+    secret-key: secret

@@ -1,0 +1,273 @@
+openapi: 3.0.3
+info:
+  title: Spreen Demo API
+  description: |
+    ERP Lite demostrativo. Definicion de API (API-first) para el agregado Product,
+    catalogos (CQRS/MongoDB), clientes externos (RestClient), token mail e IA.
+  version: 0.0.1
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/products:
+    get:
+      summary: Lista los productos activos
+      tags: [Products]
+      responses:
+        "200":
+          description: Lista de productos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ProductView"
+    post:
+      summary: Crea un producto
+      tags: [Products]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProductCommand"
+      responses:
+        "201":
+          description: Producto creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductView"
+        "400":
+          description: Datos invalidos
+  /api/products/{id}:
+    get:
+      summary: Busca un producto por id
+      tags: [Products]
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "200":
+          description: Producto encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductView"
+        "404":
+          description: No encontrado
+    delete:
+      summary: Desactiva un producto (soft delete)
+      tags: [Products]
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      responses:
+        "204":
+          description: Producto desactivado
+  /api/products/sku/{sku}:
+    get:
+      summary: Busca un producto por SKU
+      tags: [Products]
+      parameters:
+        - name: sku
+          in: path
+          required: true
+          schema:
+            type: string
+            example: LAPTOP-001
+      responses:
+        "200":
+          description: Producto encontrado
+        "404":
+          description: No encontrado
+  /api/products/{id}/stock:
+    patch:
+      summary: Actualiza stock (positivo incrementa, negativo decrementa)
+      tags: [Products]
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity, reason]
+              properties:
+                quantity:
+                  type: integer
+                  example: -5
+                reason:
+                  type: string
+                  example: SALE
+      responses:
+        "200":
+          description: Stock actualizado
+  /api/products/{id}/image:
+    post:
+      summary: Sube la imagen del producto (S3/LocalStack o carpeta local)
+      tags: [Products]
+      parameters:
+        - $ref: "#/components/parameters/ProductId"
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Imagen almacenada
+  /api/catalogs:
+    get:
+      summary: Lista los catalogos (read model MongoDB, requiere perfil docker)
+      tags: [Catalogs]
+      responses:
+        "200":
+          description: Catalogos
+  /api/catalogs/{type}:
+    get:
+      summary: Busca un catalogo por tipo
+      tags: [Catalogs]
+      parameters:
+        - name: type
+          in: path
+          required: true
+          schema:
+            type: string
+            example: PRODUCT_CATEGORIES
+      responses:
+        "200":
+          description: Catalogo
+        "404":
+          description: No encontrado
+  /api/customers/{id}:
+    get:
+      summary: Consulta un cliente del sistema externo (JSONPlaceholder)
+      tags: [Customers]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            example: 1
+      responses:
+        "200":
+          description: Cliente
+  /api/auth/tokens:
+    post:
+      summary: Solicita un token de verificacion por correo (demo, se loguea)
+      tags: [Auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  example: user@example.com
+      responses:
+        "200":
+          description: Token generado
+  /api/auth/tokens/verify:
+    get:
+      summary: Verifica un token
+      tags: [Auth]
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Resultado de la verificacion
+  /api/ai/description:
+    get:
+      summary: Genera una descripcion de producto con IA (fake/Ollama/Gemini segun perfil)
+      tags: [AI]
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema:
+            type: string
+            example: Laptop Pro 15
+        - name: category
+          in: query
+          schema:
+            type: string
+            example: electronica
+      responses:
+        "200":
+          description: Descripcion generada
+components:
+  parameters:
+    ProductId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+        example: 11111111-1111-1111-1111-111111111111
+  schemas:
+    CreateProductCommand:
+      type: object
+      required: [sku, name, price, currency, stock, categoryId, createdBy]
+      properties:
+        sku:
+          type: string
+          pattern: "^[A-Z]+-\\d{3}$"
+          example: PHONE-001
+        name:
+          type: string
+          example: Telefono X
+        description:
+          type: string
+        price:
+          type: number
+          example: 599.99
+        currency:
+          type: string
+          example: USD
+        stock:
+          type: integer
+          example: 50
+        categoryId:
+          type: string
+          example: cat-electronics
+        imageUrl:
+          type: string
+        createdBy:
+          type: string
+          example: admin
+    ProductView:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        currency:
+          type: string
+        stock:
+          type: integer
+        categoryId:
+          type: string
+        imageUrl:
+          type: string
+        active:
+          type: boolean

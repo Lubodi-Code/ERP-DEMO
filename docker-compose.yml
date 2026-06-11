@@ -1,0 +1,96 @@
+services:
+
+  demo-postgres:
+    image: postgres:17
+    container_name: spreen-demo-postgres
+    environment:
+      POSTGRES_DB: erp_demo_db
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./db/postgresql:/docker-entrypoint-initdb.d
+    networks:
+      - demo-vpc
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U demo -d erp_demo_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  demo-mongodb:
+    image: mongo:8
+    container_name: spreen-demo-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: demo
+      MONGO_INITDB_ROOT_PASSWORD: secret
+      MONGO_INITDB_DATABASE: erp_catalog_db
+    ports:
+      - "27017:27017"
+    volumes:
+      - ./db/mongodb:/docker-entrypoint-initdb.d
+    networks:
+      - demo-vpc
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  demo-redis:
+    image: redis:7
+    container_name: spreen-demo-redis
+    command: redis-server --requirepass secret --maxmemory 128mb --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    networks:
+      - demo-vpc
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "secret", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  demo-rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: spreen-demo-rabbitmq
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: demo
+      RABBITMQ_DEFAULT_PASS: secret
+    ports:
+      - "5672:5672"   # AMQP
+      - "15672:15672" # Management UI
+    networks:
+      - demo-vpc
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  demo-localstack:
+    image: localstack/localstack:3.8.1
+    container_name: spreen-demo-localstack
+    environment:
+      - SERVICES=s3
+      - DEBUG=1
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=demo
+      - AWS_SECRET_ACCESS_KEY=secret
+    ports:
+      - "4566:4566"
+    networks:
+      - demo-vpc
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+networks:
+  demo-vpc:
+    driver: bridge
